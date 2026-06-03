@@ -1,3 +1,6 @@
 [submodule "host/FindMy"]
 	path = host/FindMy
 	url = git@github-personal:biemster/FindMy.git
+[submodule "host/macless-haystack"]
+	path = host/macless-haystack
+	url = git@github-personal:dchristl/macless-haystack.git
