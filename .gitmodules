@@ -1,0 +1,3 @@
+[submodule "host/FindMy"]
+	path = host/FindMy
+	url = git@github-personal:biemster/FindMy.git
