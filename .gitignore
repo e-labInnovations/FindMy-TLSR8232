@@ -1,0 +1,14 @@
+_build/
+out/
+*.bin
+*.o
+*.elf
+*.a
+*.list
+*.lst
+FindMy_*.bin
+reference/
+.DS_Store
+.vscode/
+.idea/
+.claude/
