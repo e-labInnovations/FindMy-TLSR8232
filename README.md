@@ -9,10 +9,12 @@ BLE advertisement format. Any nearby iDevice picks up the advertisement,
 encrypts its current location with the key, and uploads the report to Apple's
 servers. The owner queries reports with the matching private key.
 
-> See [biemster/FindMy](https://github.com/biemster/FindMy) /
-> [seemoo-lab/openhaystack](https://github.com/seemoo-lab/openhaystack) /
-> [dchristl/macless-haystack](https://github.com/dchristl/macless-haystack)
-> for the host-side toolchain that generates keys and fetches reports.
+> Reference repos kept locally (gitignored) in `reference/`:
+> [biemster/FindMy](https://github.com/biemster/FindMy),
+> [seemoo-lab/openhaystack](https://github.com/seemoo-lab/openhaystack),
+> [dchristl/macless-haystack](https://github.com/dchristl/macless-haystack),
+> [biemster/tlsr825x_FindMy](https://github.com/biemster/tlsr825x_FindMy),
+> [FitPro-LT715-TLSR8232](https://github.com/e-labInnovations/FitPro-LT715-TLSR8232).
 
 ## Status
 
@@ -28,51 +30,77 @@ MAC override on TLSR8232. Key rotation from a precomputed table is a follow-up.
 
 ## Build
 
-Uses the same Docker SDK environment as the FitPro repo.
-
 ```bash
-# inside repo root, with $SDK=/opt/ble_sdk_hawk and tc32-elf-gcc on PATH
-make
+# build SDK image once
+cd sdk && docker build --platform linux/amd64 -t tlsr8232-sdk-amd64 . && cd ..
+
+# build firmware
+docker run --rm --platform linux/amd64 -v $(pwd):/app -w /app \
+  tlsr8232-sdk-amd64 bash -c 'make SDK=/opt/ble_sdk_hawk'
+# -> _build/FindMy.bin
 ```
-
-Or via Docker:
-
-```bash
-docker run --rm -v $(pwd):/app -it tlsr8232-sdk \
-  bash -c 'make -C /app SDK=/opt/ble_sdk_hawk'
-```
-
-Output: `_build/FindMy.bin`.
 
 ## Inject your FindMy key
 
-Generate a `.keys` file with `FindMy/generate_keys.py` (or openhaystack /
-macless-haystack), then:
-
 ```bash
-tools/prep_fw.py path/to/mykey.keys
-```
+# one-time venv setup
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r tools/requirements.txt
 
-Produces `FindMy_mykey.bin` with the advertisement key patched in.
+# generate a keypair
+cd tools && ./generate_keys.py -n 1   # -> <hash>.keys
+cd ..
+
+# patch the advertisement key into the firmware
+python3 tools/prep_fw.py tools/<hash>.keys
+# -> FindMy_<hash>.bin
+```
 
 ## Flash
 
 ```bash
-python tools/tlsr82-debugger-client.py \
+# uses the SWire flasher from FitPro-LT715-TLSR8232/tools/
+python tlsr82-debugger-client.py \
   --serial-port /dev/ttyACM0 \
-  write_flash FindMy_mykey.bin
+  write_flash FindMy_<hash>.bin
 ```
 
-(See FitPro-LT715-TLSR8232 repo for the flasher.)
+## Query Apple's network
+
+```bash
+# anisette in background (provides Apple GSA spoofing tokens)
+docker compose up -d
+
+# one-time sqlite setup
+cd tools
+sqlite3 reports.db 'CREATE TABLE reports (
+  id_short TEXT, timestamp INTEGER, datePublished INTEGER,
+  payload TEXT, id TEXT, statusCode INTEGER,
+  PRIMARY KEY(id_short,timestamp))'
+
+# auth + fetch (requires Apple ID with FindMy enabled on a real device)
+./request_reports.py -t
+```
+
+See [tools/README.md](tools/README.md) for the full host-side workflow.
 
 ## Layout
 
 ```
 src/
-  main.c        chip init, irq, main loop
-  app.c         FindMy adv: MAC override + payload + adv params
-  app_config.h  clock + feature flags
+  main.c             chip init, irq, main loop
+  app.c              FindMy adv: MAC override + payload + adv params
+Makefile             build against TLSR8232 SDK (ble_sdk_hawk)
+sdk/
+  Dockerfile         Ubuntu 22.04 + tc32-gcc + ble_sdk_hawk
+  README.md          build env docs
 tools/
-  prep_fw.py    patch .keys advertisement key into firmware bin
-Makefile        build against TLSR8232 SDK (ble_sdk_hawk)
+  prep_fw.py         patch .keys advertisement key into firmware bin
+  generate_keys.py   P-224 keypair generator (vendored from biemster/FindMy)
+  request_reports.py query Apple network + decrypt reports
+  pypush_gsa_icloud.py  Apple GSA auth helper
+  requirements.txt   python deps for all four scripts
+  README.md          host-side workflow
+docker-compose.yml   anisette-v3-server for Apple GSA token spoofing
+TODO.md              punch list
 ```

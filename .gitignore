@@ -12,3 +12,7 @@ reference/
 .vscode/
 .idea/
 .claude/
+.venv/
+tools/reports.db
+tools/auth.json
+tools/*.keys
