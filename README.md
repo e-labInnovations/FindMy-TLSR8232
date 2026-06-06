@@ -44,14 +44,15 @@ docker run --rm --platform linux/amd64 -v $(pwd):/app -w /app \
 
 ```bash
 # one-time venv setup
+cd tools
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r tools/requirements.txt
+pip install -r requirements.txt
 
 # generate a keypair
-cd tools && ./generate_keys.py -n 1   # -> <hash>.keys
-cd ..
+./generate_keys.py -n 1               # -> <hash>.keys
 
-# patch the advertisement key into the firmware
+# patch the advertisement key into the firmware (from repo root)
+cd ..
 python3 tools/prep_fw.py tools/<hash>.keys
 # -> FindMy_<hash>.bin
 ```

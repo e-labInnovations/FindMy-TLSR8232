@@ -17,10 +17,10 @@ lives at [`../reference/FindMy/`](../reference/FindMy/).
 ## Setup (once)
 
 ```bash
-# from repo root
+cd tools
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r tools/requirements.txt
+pip install -r requirements.txt
 ```
 
 ## Workflow
