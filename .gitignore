@@ -13,6 +13,8 @@ reference/
 .idea/
 .claude/
 tools/.venv/
+tools/__pycache__/
 tools/reports.db
 tools/auth.json
 tools/*.keys
+*.pyc
