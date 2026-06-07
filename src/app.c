@@ -11,7 +11,6 @@
 #include "drivers/5316/bsp.h"
 #include "drivers/5316/clock.h"
 #include "drivers/5316/compiler.h"
-#include "drivers/5316/gpio.h"
 #include "drivers/5316/random.h"
 #include "stack/ble/ble_common.h"
 #include "stack/ble/ll/ll.h"
@@ -20,7 +19,6 @@
 MYFIFO_INIT(blt_rxfifo, 64, 8);
 MYFIFO_INIT(blt_txfifo, 40, 16);
 
-#define PIN_LED         GPIO_PB4
 #define MY_RF_POWER     RF_POWER_0dBm
 
 /* 8232 SDK only defines up to ADV_INTERVAL_1S (1600 * 0.625ms). FindMy
@@ -36,16 +34,8 @@ static u8 public_key[] = {
     0x44, 0x33, 0x22, 0x11,
 };
 
-static void led_init(void) {
-    gpio_set_func(PIN_LED, AS_GPIO);
-    gpio_set_output_en(PIN_LED, 1);
-    gpio_set_input_en(PIN_LED, 0);
-    gpio_write(PIN_LED, 1);
-}
-
 void user_init_normal(void) {
     random_generator_init();
-    led_init();
 
     u8 mac_addr[6];
     mac_addr[5] = public_key[0] | 0xc0;
@@ -88,7 +78,6 @@ void user_init_normal(void) {
         ADV_FP_NONE);
 
     if (status != BLE_SUCCESS) {
-        gpio_write(PIN_LED, 0);
         while (1);
     }
 
