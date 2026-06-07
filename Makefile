@@ -7,6 +7,7 @@ CP  = $(TC32_HOME)/bin/tc32-elf-objcopy
 
 CCFLAGS = -Wall -std=gnu99 \
           -DMCU_STARTUP_5316 -D__TL_LIB_5316__ -D__PROJECT_5316_BLE_SAMPLE__ \
+          -DBLT_SOFTWARE_TIMER_ENABLE=1 \
           -I $(SDK)/ -I $(SRC_DIR)/ \
           -ffunction-sections -fdata-sections
 
@@ -32,7 +33,8 @@ COMMON_SRC = \
 COMMON_OBJS = $(addprefix $(BUILD_DIR)/common/, $(notdir $(COMMON_SRC:%.c=%.o)))
 
 VENDORS_SRC = \
-	$(SDK)/vendor/common/blt_common.c
+	$(SDK)/vendor/common/blt_common.c \
+	$(SDK)/vendor/common/blt_soft_timer.c
 VENDORS_OBJS = $(addprefix $(BUILD_DIR)/vendor/common/, $(notdir $(VENDORS_SRC:%.c=%.o)))
 
 STARTUP_SRC = $(SDK)/boot/5316/cstartup_5316.S
