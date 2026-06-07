@@ -48,7 +48,11 @@ void user_init_normal(void) {
     blc_ll_initBasicMCU(mac_addr);
     blc_ll_initAdvertising_module(mac_addr);
     blc_ll_initPowerManagement_module();
-    bls_pm_setSuspendMask(SUSPEND_DISABLE);
+    /* Light suspend between adv bursts. 8232 SDK doesn't expose
+     * DEEPSLEEP_RETENTION_* like 825x does, so this is as deep as
+     * we can go without losing BLE state. Drops avg current from
+     * ~2 mA (SUSPEND_DISABLE) to ~200-500 µA. */
+    bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
 
     u8 tbl_advData[] = {
         0x1e,             /* length 30 */
