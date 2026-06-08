@@ -13,6 +13,7 @@
 #include "drivers/5316/compiler.h"
 #include "drivers/5316/gpio.h"
 #include "drivers/5316/adc.h"
+#include "drivers/5316/driver_5316.h"
 #include "drivers/5316/random.h"
 #include "stack/ble/ble_common.h"
 #include "stack/ble/ll/ll.h"
@@ -39,9 +40,16 @@ MYFIFO_INIT(blt_txfifo, 40, 16);
 #define STATUS_BAT_LOW              0x80
 #define STATUS_BAT_CRITICAL         0xC0
 
-/* LiPo voltage range (assumes single-cell rechargeable). */
+/* LiPo voltage range (single-cell rechargeable). */
 #define BAT_MV_EMPTY  3000
 #define BAT_MV_FULL   4200
+
+/* PB1 on the FitPro LT715 has a 1:4 resistor divider from VBAT to
+ * GND. ADC is read at the pin then multiplied by the divider ratio
+ * to recover the cell voltage. Matches the FitPro repo's
+ * examples/battery_pct (post-divider-rework version). */
+#define BATT_PIN      GPIO_PB1
+#define BATT_SCALE    4
 
 /* Refresh the battery byte once an hour. Sampling more often is
  * wasted current — the cell drains slowly. */
@@ -67,8 +75,51 @@ static u8 tbl_advData[] = {
     0x00,             /* hint */
 };
 
+/* DMA-style ADC sample buffer. 128 entries × 2 bytes = 256 B SRAM.
+ * Marked volatile because the AIF block writes to it asynchronously. */
+static volatile signed short g_adc_buf[128];
+
+/* Multi-sample read with discard-and-average. Drops the first two
+ * and last two of 8 samples to dodge the ADC startup transient.
+ * Returns VBAT in mV (already scaled for the 1:4 divider). */
+static u32 batt_read_mv(void) {
+    int i;
+    unsigned short samples[8] = {0};
+
+    adc_reset();
+    aif_reset();
+    adc_power_on(1);
+
+    for (i = 0; i < 128; i++) g_adc_buf[i] = 0;
+    sleep_us(25);
+
+    adc_aif_set_misc_buf((unsigned short *)g_adc_buf, 128);
+    adc_aif_set_m_chn_en(1);
+    adc_aif_set_use_raw_data_en();
+
+    unsigned int t0 = clock_time();
+    for (i = 0; i < 8; i++) {
+        while (!g_adc_buf[i] && !clock_time_exceed(t0, 20))
+            ;
+        t0 = clock_time();
+        if (g_adc_buf[i] & (1 << 13))
+            samples[i] = 0;
+        else
+            samples[i] = g_adc_buf[i] & 0x1FFF;
+    }
+
+    adc_power_on(0);
+    adc_aif_set_m_chn_en(0);
+
+    /* Average the middle four samples. (raw * 295) >> 8 gives
+     * mV-at-pin given the 1.2 V Vref + 1/8 prescaler + 13-bit ADC. */
+    unsigned int avg = (samples[2] + samples[3] + samples[4] + samples[5]) / 4;
+    unsigned int pin_mv = (avg * 295) >> 8;
+    return pin_mv * BATT_SCALE;
+}
+
 static u8 compute_status_byte(void) {
-    u32 mv  = adc_set_sample_and_get_result();
+    u32 mv  = batt_read_mv();
     u32 pct = (mv <= BAT_MV_EMPTY) ? 0
             : (mv >= BAT_MV_FULL)  ? 100
             : (mv - BAT_MV_EMPTY) * 100 / (BAT_MV_FULL - BAT_MV_EMPTY);
@@ -111,11 +162,12 @@ void user_init_normal(void) {
     memcpy(&tbl_advData[7], &public_key[6], 22);
     tbl_advData[29] = public_key[0] >> 6;
 
-    /* Battery measurement: VBAT mode samples VCC through the internal
-     * 1/8 prescaler — no external divider needed. The pin choice is
-     * effectively a scratch GPIO; PB0 matches the FitPro example. */
+    /* Battery measurement: PB1 is wired to a 1:4 divider from VBAT
+     * on the LT715 board. adc_base_init configures the pin as a
+     * high-Z analog input; the actual sampling happens in
+     * batt_read_mv() via the AIF block. */
     adc_init();
-    adc_vbat_init(GPIO_PB0);
+    adc_base_init(BATT_PIN);
     tbl_advData[6] = compute_status_byte();
 
     bls_ll_setAdvData(tbl_advData, sizeof(tbl_advData));
