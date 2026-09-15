@@ -5,9 +5,16 @@ CC  = $(TC32_HOME)/bin/tc32-elf-gcc
 LD  = $(TC32_HOME)/bin/tc32-elf-ld
 CP  = $(TC32_HOME)/bin/tc32-elf-objcopy
 
+# Experimental: advertise in bursts and DEEPSLEEP_MODE in between, instead
+# of advertising continuously with Suspend between events. See the comment
+# block in src/app.c. Only worth it for cycle times well past the 10.24 s
+# BLE adv-interval cap. Build with: make DEEPSLEEP_CYCLED_ADV=1
+DEEPSLEEP_CYCLED_ADV ?= 0
+
 CCFLAGS = -Wall -std=gnu99 \
           -DMCU_STARTUP_5316 -D__TL_LIB_5316__ -D__PROJECT_5316_BLE_SAMPLE__ \
           -DBLT_SOFTWARE_TIMER_ENABLE=1 \
+          -DDEEPSLEEP_CYCLED_ADV=$(DEEPSLEEP_CYCLED_ADV) \
           -I $(SDK)/ -I $(SRC_DIR)/ \
           -ffunction-sections -fdata-sections
 
