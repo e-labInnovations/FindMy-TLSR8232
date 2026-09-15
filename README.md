@@ -85,6 +85,13 @@ sqlite3 reports.db 'CREATE TABLE reports (
 
 See [tools/README.md](tools/README.md) for the full host-side workflow.
 
+## Learning the codebase
+
+New to bare-metal BLE, or coming from Arduino? Start at
+[docs/README.md](docs/README.md) — six notes covering the toolchain, the build
+system, a line-by-line walkthrough of both source files, the FindMy protocol,
+power modes, and a FAQ of the gotchas.
+
 ## Layout
 
 ```
@@ -92,6 +99,7 @@ src/
   main.c             chip init, irq, main loop
   app.c              FindMy adv: MAC override + payload + adv params
 Makefile             build against TLSR8232 SDK (ble_sdk_hawk)
+docs/                beginner learning notes (start at docs/README.md)
 sdk/
   Dockerfile         Ubuntu 22.04 + tc32-gcc + ble_sdk_hawk
   README.md          build env docs
